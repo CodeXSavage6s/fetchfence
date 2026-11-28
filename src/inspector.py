@@ -1,5 +1,5 @@
 import ipaddress 
-#from .resolver import current
+from .resolver import current
 
 def inspect_ip(address):
     try:
@@ -20,3 +20,4 @@ def inspect_ip(address):
     }
 
 print(inspect_ip("127.0.0.1"))
+print(inspect_ip(current()))
