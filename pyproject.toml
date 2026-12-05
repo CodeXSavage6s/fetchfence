@@ -36,10 +36,10 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src"]
+packages = ["src/fetchfence"]
 
 [tool.pytest.ini_options]
-testpaths = ["test"]
-asyncio_mode = "auto"
+testpaths = ["tests"]
+#asyncio_mode = "auto"
 xfail_strict = true
 addopts = "-ra"

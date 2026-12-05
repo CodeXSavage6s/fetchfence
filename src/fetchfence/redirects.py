@@ -1,6 +1,7 @@
 import httpx
+import ipaddress
 
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 from .inspect import inspect_hostname
 
 
@@ -58,7 +59,56 @@ def follow_redirects(url, max_hops=5, timeout=5):
                         "history": history
                     }
 
-                response = client.get(url)
+                response = None
+                last_error = None
+
+                for item in inspection["addresses"]:
+                    ip = ipaddress.ip_address(item["address"])
+
+                    # Connect using the inspected IP, not the hostname.
+                    ip_host = (
+                        f"[{ip.compressed}]"
+                        if ip.version == 6
+                        else ip.compressed
+                    )
+
+                    pinned_url = urlunsplit((
+                        parsed.scheme,
+                        f"{ip_host}:{port}",
+                        parsed.path or "/",
+                        parsed.query,
+                        ""
+                    ))
+
+                    host_header = hostname
+
+                    if ":" in hostname:
+                        host_header = f"[{hostname}]"
+
+                    if parsed.port is not None:
+                        host_header = f"{host_header}:{port}"
+
+                    request = client.build_request(
+                        "GET",
+                        pinned_url,
+                        headers={"Host": host_header},
+                        extensions={
+                            "sni_hostname": hostname
+                        }
+                    )
+
+                    try:
+                        response = client.send(request)
+                        break
+                    except httpx.RequestError as exc:
+                        last_error = exc
+
+                if response is None:
+                    return {
+                        "allowed": False,
+                        "reason": str(last_error or "Connection failed"),
+                        "history": history
+                    }
 
                 if response.status_code not in REDIRECT_CODES:
                     return {
@@ -94,7 +144,7 @@ def follow_redirects(url, max_hops=5, timeout=5):
 
                 url = next_url
 
-    except httpx.RequestError as exc:
+    except (httpx.RequestError, ValueError) as exc:
         return {
             "allowed": False,
             "reason": str(exc),

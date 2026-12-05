@@ -1,5 +1,4 @@
 import ipaddress 
-from .resolver import current
 
 def inspect_ip(address):
     try:
